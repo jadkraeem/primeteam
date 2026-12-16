@@ -1,13 +1,10 @@
-# «برايم تيم» — تطبيق فريق العمل لكل مشاريع برايم فيو.
-# الكود نفسه كود برايم كاش، يُبنى هنا بـ VITE_TEAM=1 ويُنشر على https://jadkraeem.github.io/primeteam/
-# يُشغَّل يدوياً بعد كل تحديث لبرايم كاش، وتلقائياً مرة كل يوم احتياطاً.
+# «برايم تيم» — تطبيق فريق العمل لكل مشاريع برايم فيو، بكوده الخاص.
+# يُبنى من هذا المستودع ويُنشر على https://jadkraeem.github.io/primeteam/ عند كل دفع.
 name: Deploy
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '17 3 * * *'
 permissions:
   contents: read
   pages: write
@@ -20,16 +17,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          repository: jadkraeem/primecash
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run build
-        env:
-          VITE_TEAM: '1'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
