@@ -1,8 +1,8 @@
 // هيكل برايم تيم: الدخول، ثم مكان العمل الحالي بلونه وشعاره، وأربعة تبويبات في الأسفل.
 import { useCallback, useEffect, useState } from 'react';
 import { CalendarCheck, ChevronDown, House, UserRound, Users } from 'lucide-react';
-import { myWork, pushSync, ROLE, sb, signOut, type Work } from './lib/api';
-import { applyBrand, Credit, PlaceMark, Sheet, Spinner, Toasts } from './ui';
+import { myWork, nativePushListen, pushSync, ROLE, sb, signOut, type Work } from './lib/api';
+import { applyBrand, Credit, PlaceMark, Sheet, Spinner, toast, Toasts } from './ui';
 import Login from './screens/Login';
 import Home from './screens/Home';
 import Attendance from './screens/Attendance';
@@ -37,6 +37,8 @@ export default function App() {
     // نقرة على إشعار والتطبيق مفتوح: ننتقل إلى مكان العمل المعني
     const m = (e: MessageEvent) => { if (e.data?.type === 'pt-open') { if (e.data.cafe) setPlaceId(e.data.cafe); setTab('home'); load(); } };
     navigator.serviceWorker?.addEventListener('message', m);
+    // تطبيق أندرويد: نقرة على إشعار، أو إشعار وصل والتطبيق مفتوح أمامك
+    nativePushListen((cafe) => { if (cafe) setPlaceId(cafe); setTab('home'); load(); }, (title, body) => { toast(body ? `${title}: ${body}` : title); load(); });
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', v); navigator.serviceWorker?.removeEventListener('message', m); };
   }, [auth, load]);
 

@@ -227,3 +227,9 @@ button:disabled { cursor: default; }
   .main { padding: 24px; }
   .stack { gap: 16px; }
 }
+
+/* عرض تنزيل تطبيق أندرويد (إشعارات فورية) */
+.apk-offer { display: flex; align-items: center; gap: 10px; margin-block-start: 12px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--brand-soft); border: 1px solid var(--brand-line); }
+.apk-offer > svg { flex: none; color: var(--brand); }
+.apk-offer p { flex: 1; margin: 0; }
+.apk-offer .btn { flex: none; }

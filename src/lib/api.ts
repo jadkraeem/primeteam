@@ -3,6 +3,8 @@
 // الخادم مشترك بين كل مشاريع برايم فيو، وكل مشروع يظهر هنا بلونه وشعاره.
 // =========================================================
 import { createClient } from '@supabase/supabase-js';
+import { Capacitor } from '@capacitor/core';
+import { PushNotifications } from '@capacitor/push-notifications';
 
 export const SUPABASE_URL = 'https://wsgpvqwapdpmpqsdjbks.supabase.co';
 const KEY = 'sb_publishable_NRLTHP1jIdH_DYL7-jtOCw_XXe8s4Tf';   // مفتاح عام (ليس سراً)
@@ -118,7 +120,43 @@ export async function syncExternal(ext: External, userId: string) {
 // ---------- الإشعارات (تصل والتطبيق مغلق) ----------
 type Kind = 'team' | 'call' | 'order' | 'approval' | 'report';
 const PUSH_KEY = 'pt-push';
-export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const FCM_KEY = 'pt-fcm';
+/** داخل تطبيق أندرويد (APK)؟ الإشعارات عندها عبر خدمة Google مباشرة، فتصل فوراً */
+export const isNative = () => Capacitor.isNativePlatform();
+export const isAndroid = () => /Android/i.test(navigator.userAgent);
+export const APK_URL = 'https://github.com/jadkraeem/primeteam/releases/latest/download/primeteam.apk';
+export const pushSupported = () => isNative() || ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+
+// ---- تطبيق أندرويد: رمز الجهاز من Google ----
+let tokenWait: Promise<string> | null = null;
+function nativeToken(): Promise<string> {
+  tokenWait ||= new Promise<string>((ok, no) => {
+    const subs: Promise<{ remove: () => Promise<void> }>[] = [];
+    const done = (fn: () => void) => { clearTimeout(timer); subs.forEach((s) => s.then((h) => h.remove())); fn(); };
+    const fail = () => done(() => { tokenWait = null; no(new Error('تعذّر الاتصال بخدمة الإشعارات. تأكد من الإنترنت ومن تحديث «خدمات Google Play» ثم حاول مجدداً.')); });
+    const timer = setTimeout(fail, 20000);
+    subs.push(PushNotifications.addListener('registration', (r) => done(() => {
+      try { localStorage.setItem(FCM_KEY, r.value); } catch { /* نكمل */ }
+      ok(r.value);
+    })));
+    subs.push(PushNotifications.addListener('registrationError', fail));
+    PushNotifications.register().catch(fail);
+  });
+  return tokenWait;
+}
+const savedToken = () => { try { return localStorage.getItem(FCM_KEY) || ''; } catch { return ''; } };
+const nativeGranted = async () => (await PushNotifications.checkPermissions()).receive === 'granted';
+async function nativeRegister(kinds: Kind[]) {
+  const token = await nativeToken();
+  await rpc('push_on_native', { p_token: token, p_kinds: kinds });
+  try { localStorage.setItem(PUSH_KEY, JSON.stringify({ uid: await uid(), kinds })); } catch { /* نكمل */ }
+}
+/** يُستدعى مرة عند فتح التطبيق: نقرة على إشعار، أو إشعار وصل والتطبيق مفتوح */
+export function nativePushListen(onOpen: (cafe: string) => void, onShow: (title: string, body: string) => void) {
+  if (!isNative()) return;
+  PushNotifications.addListener('pushNotificationActionPerformed', (a) => onOpen(String(a.notification.data?.cafe || '')));
+  PushNotifications.addListener('pushNotificationReceived', (n) => onShow(String(n.title || n.data?.title || ''), String(n.body || n.data?.body || '')));
+}
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const isInstalled = () => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 
@@ -148,21 +186,36 @@ async function register(sub: PushSubscription, kinds: Kind[]) {
 }
 /** هل الإشعارات مفعّلة على هذا الجهاز؟ */
 export async function pushOn(): Promise<boolean> {
+  if (isNative()) {
+    const token = savedToken();
+    if (!token || !(await nativeGranted())) return false;
+    return !!(await rpc<Kind[] | null>('push_state', { p_endpoint: 'fcm:' + token }));
+  }
   const sub = await current();
   if (!sub || Notification.permission !== 'granted') return false;
   return !!(await rpc<Kind[] | null>('push_state', { p_endpoint: sub.endpoint }));
 }
 export async function pushEnable(boss: boolean) {
+  const kinds: Kind[] = boss ? ['team', 'call', 'approval'] : ['team', 'call'];
+  if (isNative()) {
+    const p = await PushNotifications.requestPermissions();
+    if (p.receive !== 'granted') throw new Error('الإشعارات محظورة لهذا التطبيق. افتح إعدادات الجوال ← التطبيقات ← برايم تيم ← الإشعارات، واسمح بها.');
+    // قناة عالية الأهمية: صوت واهتزاز وظهور فوق الشاشة
+    await PushNotifications.createChannel({ id: 'alerts', name: 'التنبيهات', description: 'النداءات وتذكير الدوام والتنبيهات', importance: 5, visibility: 1, vibration: true, lights: true }).catch(() => undefined);
+    await nativeRegister(kinds);
+    return;
+  }
   const ok = await Notification.requestPermission();   // أولاً ومن نقرة المستخدم مباشرة
   if (ok !== 'granted') throw new Error(ok === 'denied' ? 'الإشعارات محظورة في إعدادات المتصفح لهذا الموقع. اسمح بها من إعدادات الموقع ثم حاول مرة أخرى.' : 'لم يكتمل السماح بالإشعارات. اضغط «تفعيل» واختر «سماح».');
   const reg = await registration();
   if (!reg) throw new Error('لم يجهز التطبيق بعد. أعد تحميل الصفحة ثم حاول مرة أخرى.');
   let sub = await reg.pushManager.getSubscription();
   try { sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID) }); } catch { throw new Error('تعذّر الاشتراك في الإشعارات. تأكد من الإنترنت ومن تحديث المتصفح.'); }
-  await register(sub, boss ? ['team', 'call', 'approval'] : ['team', 'call']);
+  await register(sub, kinds);
 }
 export async function pushDisable() {
   try { localStorage.removeItem(PUSH_KEY); } catch { /* نكمل */ }
+  if (isNative()) { const token = savedToken(); if (token) await sb.rpc('push_off', { p_endpoint: 'fcm:' + token }); return; }
   const sub = await current();
   if (!sub) return;
   await sb.rpc('push_off', { p_endpoint: sub.endpoint });
@@ -172,20 +225,28 @@ export async function pushDisable() {
 export async function pushSync() {
   try {
     const s = JSON.parse(localStorage.getItem(PUSH_KEY) || 'null') as { uid: string; kinds: Kind[] } | null;
-    if (!s || !pushSupported() || Notification.permission !== 'granted' || s.uid !== await uid()) return;
+    if (!s || s.uid !== await uid()) return;
+    if (isNative()) {
+      if (!(await nativeGranted())) return;
+      const before = savedToken(), token = await nativeToken();   // قد تجدّد Google الرمز
+      if (token === before && await pushOn()) return;
+      await nativeRegister(s.kinds);
+      return;
+    }
+    if (!pushSupported() || Notification.permission !== 'granted') return;
     if (await pushOn()) return;
     const reg = await registration();
     if (reg) await register(await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID) }), s.kinds);
   } catch { /* نحاول في المرة القادمة */ }
 }
 export async function pushTest() {
-  const sub = await current();
+  const endpoint = isNative() ? (savedToken() ? 'fcm:' + savedToken() : '') : (await current())?.endpoint || '';
   const token = (await sb.auth.getSession()).data.session?.access_token || '';
   let res: Response;
   try {
     res = await fetch(`${SUPABASE_URL}/functions/v1/push-send`, {
       method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'test', endpoint: sub?.endpoint || '' }),
+      body: JSON.stringify({ action: 'test', endpoint }),
     });
   } catch { throw new Error('تعذّر الاتصال. تأكد من الإنترنت.'); }
   const out = await res.json().catch(() => ({}));

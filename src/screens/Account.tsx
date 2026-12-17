@@ -1,7 +1,7 @@
 // حسابي: بياناتي، أماكن عملي، الإشعارات، الرمز السري، المظهر، والخروج.
 import { useEffect, useState, type FormEvent } from 'react';
-import { Bell, BellOff, Building2, KeyRound, LogOut, Moon, Sun, SunMoon } from 'lucide-react';
-import { isInstalled, isIOS, pushDisable, pushEnable, pushOn, pushSupported, pushTest, ROLE, rpc, signOut, type Work } from '../lib/api';
+import { Bell, BellOff, Building2, Download, KeyRound, LogOut, Moon, Smartphone, Sun, SunMoon } from 'lucide-react';
+import { APK_URL, isAndroid, isInstalled, isIOS, isNative, pushDisable, pushEnable, pushOn, pushSupported, pushTest, ROLE, rpc, signOut, type Work } from '../lib/api';
 import { PlaceMark, Sheet, toast } from '../ui';
 
 type Theme = 'auto' | 'light' | 'dark';
@@ -48,7 +48,8 @@ export default function Account({ work, current, onPick, onOut }: { work: Work[]
     rpc<typeof me>('team_me').then(setMe).catch(() => undefined);
     if (pushSupported()) pushOn().then(setPush).catch(() => setPush(false)); else setPush(false);
   }, []);
-  const needInstall = isIOS() && !isInstalled();
+  const needInstall = isIOS() && !isInstalled() && !isNative();
+  const offerApk = isAndroid() && !isNative();
 
   async function togglePush() {
     setBusy(true);
@@ -90,6 +91,13 @@ export default function Account({ work, current, onPick, onOut }: { work: Work[]
               {push && <button className="btn btn-ghost btn-sm" onClick={() => pushTest().then(() => toast('أُرسل إشعار تجريبي.'), (e) => toast((e as Error).message, true))}>إشعار تجريبي</button>}
             </div>
           </>}
+        {offerApk && (
+          <div className="apk-offer">
+            <Smartphone size={20} aria-hidden />
+            <p className="small"><b>تطبيق أندرويد</b> تصل فيه الإشعارات فوراً ودون تأخير. بعد التنزيل افتح الملف واختر «تثبيت».</p>
+            <a className="btn btn-brand btn-sm" href={APK_URL} rel="noopener"><Download size={16} aria-hidden /> تنزيل</a>
+          </div>
+        )}
       </section>
 
       <section className="card">
