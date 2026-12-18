@@ -94,7 +94,7 @@ export default function Account({ work, current, onPick, onOut }: { work: Work[]
         {offerApk && (
           <div className="apk-offer">
             <Smartphone size={20} aria-hidden />
-            <p className="small"><b>تطبيق أندرويد</b> تصل فيه الإشعارات فوراً ودون تأخير. بعد التنزيل افتح الملف واختر «تثبيت».</p>
+            <p className="small"><b>تطبيق برايم كاش لأندرويد</b> تصل فيه الإشعارات فوراً ودون تأخير. بعد التنزيل افتح الملف واختر «تثبيت».</p>
             <a className="btn btn-brand btn-sm" href={APK_URL} rel="noopener"><Download size={16} aria-hidden /> تنزيل</a>
           </div>
         )}

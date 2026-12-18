@@ -124,7 +124,8 @@ const FCM_KEY = 'pt-fcm';
 /** داخل تطبيق أندرويد (APK)؟ الإشعارات عندها عبر خدمة Google مباشرة، فتصل فوراً */
 export const isNative = () => Capacitor.isNativePlatform();
 export const isAndroid = () => /Android/i.test(navigator.userAgent);
-export const APK_URL = 'https://github.com/jadkraeem/primeteam/releases/latest/download/primeteam.apk';
+// تطبيق واحد للجميع: «برايم كاش» الشامل (المالك والكاشير والعمال)، وشاشات العمال هذه تُفتح بداخله
+export const APK_URL = 'https://github.com/jadkraeem/primecash/releases/latest/download/primecash.apk';
 export const pushSupported = () => isNative() || ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
 
 // ---- تطبيق أندرويد: رمز الجهاز من Google ----
@@ -255,4 +256,6 @@ export async function pushTest() {
 export const signOut = async () => {
   await Promise.race([pushDisable().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
   await sb.auth.signOut();
+  // داخل تطبيق برايم كاش: بعد الخروج نعود إلى شاشة دخوله (المالك والكاشير والعمال)
+  if (isNative()) location.replace(PANEL_URL);
 };

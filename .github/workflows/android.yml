@@ -2,10 +2,8 @@
 # رابط التنزيل الثابت: https://github.com/jadkraeem/primeteam/releases/latest/download/primeteam.apk
 # التطبيق يفتح الموقع المنشور نفسه، فلا حاجة لإعادة بنائه إلا عند تغيير ملفات أندرويد.
 name: Android
+# متوقف تلقائياً: التطبيق المعتمد الآن هو «برايم كاش» الشامل، وشاشات العمال تُفتح بداخله. يبقى للتشغيل اليدوي فقط.
 on:
-  push:
-    branches: [main]
-    paths: ['android/**', 'capacitor.config.ts', 'package.json', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: write
