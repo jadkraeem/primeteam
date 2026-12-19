@@ -1,7 +1,7 @@
 // برايم تيم — عامل الخدمة: إشعارات الجوال (تصل والتطبيق مغلق)، والشبكة أولاً مع نسخة محفوظة عند انقطاع الإنترنت.
 // لا يحفظ أي طلب إلى القاعدة (البيانات دائماً من الخادم).
 const PREFIX = 'primeteam-';   // ذاكرة المتصفح مشتركة بين مواقع النطاق: لا نحذف إلا نسخنا
-const CACHE = `${PREFIX}v2`;
+const CACHE = `${PREFIX}v3`;
 const BASE = new URL('./', self.registration.scope);
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE)); });
 self.addEventListener('activate', (e) => {

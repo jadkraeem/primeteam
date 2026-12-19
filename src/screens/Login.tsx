@@ -2,7 +2,9 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, KeyRound, Ticket } from 'lucide-react';
 import { savedIdent, saveIdent, teamAuth } from '../lib/api';
+import { myId, unlock } from '../lib/door';
 import { AppMark, Credit } from '../ui';
+import { BioButton } from './Gate';
 
 const readCode = () => {
   const q = new URLSearchParams(location.search).get('c') || '';
@@ -33,6 +35,7 @@ export default function Login({ onIn }: { onIn: () => void }) {
     try {
       await teamAuth(join ? { action: 'join', code, name: name.trim(), ident: ident.trim(), pin } : { action: 'login', ident: ident.trim(), pin });
       saveIdent(ident.trim());
+      unlock(await myId());
       history.replaceState(null, '', import.meta.env.BASE_URL);
       onIn();
     } catch (x) { setErr((x as Error).message); setBusy(false); }
@@ -69,9 +72,11 @@ export default function Login({ onIn }: { onIn: () => void }) {
             <input className="input pin" type="password" inputMode="numeric" dir="ltr" maxLength={6} autoComplete="new-password"
               value={pin2} onChange={(e) => { setPin2(e.target.value.replace(/\D/g, '')); setErr(''); }} /></label>}
           {join && <p className="hint">لديك حساب من قبل؟ اكتب رقمك ورمزك السري الحالي، فيُضاف مكان العمل الجديد إلى حسابك.</p>}
+          {join && <p className="hint">تستطيع إدارة مكان عملك رؤية رقمك أو بريدك ورمزك السري، فلا تستعمل رمزاً تستعمله في مكان آخر.</p>}
           {err && <p className="err" role="alert">{err}</p>}
           <button className="btn btn-brand btn-wide" disabled={busy}>{busy ? 'لحظة…' : join ? 'تسجيل ودخول' : 'دخول'} {!busy && <ArrowLeft size={18} aria-hidden />}</button>
         </form>
+        {!join && <BioButton label="الدخول بالبصمة" onDone={onIn} onErr={setErr} />}
         {!join && <p className="hint center">نسيت الرمز السري؟ اطلب من الإدارة إعادة دعوتك.</p>}
       </div>
       <Credit />

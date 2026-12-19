@@ -1,11 +1,13 @@
 // الرئيسية: الدوام (بدء وإنهاء مع عدّاد)، مهامي الآن (نداءات الطاولات أو فتح لوحة العمل)، وجدول أسبوعي.
-import { useCallback, useEffect, useState } from 'react';
-import { Bell, BellRing, CalendarDays, Check, Clock, ExternalLink, Lock, LogIn, LogOut, ShieldAlert } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bell, BellRing, CheckCheck, CalendarDays, Check, Clock, ExternalLink, Lock, LogIn, LogOut, ShieldAlert } from 'lucide-react';
 import {
   CALL_NAME, DAYS, fmtHM, fmtTime, isPanel, openExternal, PANEL_URL, pushEnable, pushOn, pushSupported, rpc, todayDow, WEEK,
   type CallKind, type Work,
 } from '../lib/api';
+import { beep, type Rules } from '../lib/door';
 import { toast } from '../ui';
+import { PayCard } from './Gate';
 
 const elapsed = (from: string, now: number) => {
   const s = Math.max(0, Math.floor((now - new Date(from).getTime()) / 1000));
@@ -62,11 +64,17 @@ function Shift({ w, reload }: { w: Work; reload: () => void }) {
 }
 
 // ---------- نداءات الطاولات ----------
-interface Call { id: number; table_label: string; kind: CallKind; at: string; done_at: string | null; by: string | null }
+interface Call { id: number; table_label: string; kind: CallKind; at: string; done_at: string | null; by: string | null; seen?: boolean; seen_by?: string | null }
 function Calls({ w }: { w: Work }) {
   const [list, setList] = useState<Call[] | null>(null);
   const now = useNow(20000);
-  const load = useCallback(() => rpc<{ calls: Call[] }>('calls_list', { p_cafe: w.id }).then((r) => setList(r.calls)).catch(() => undefined), [w.id]);
+  const known = useRef<Set<number> | null>(null);
+  const load = useCallback(() => rpc<{ calls: Call[] }>('calls_list', { p_cafe: w.id }).then((r) => {
+    const ids = r.calls.filter((c) => !c.done_at).map((c) => c.id);
+    if (known.current && ids.some((i) => !known.current!.has(i))) { beep(2); navigator.vibrate?.([200, 100, 200]); }
+    known.current = new Set(ids);
+    setList(r.calls);
+  }).catch(() => undefined), [w.id]);
   useEffect(() => {
     load();
     const t = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 8000);
@@ -78,6 +86,11 @@ function Calls({ w }: { w: Work }) {
     setList((l) => l?.map((x) => (x.id === c.id ? { ...x, done_at: new Date().toISOString() } : x)) ?? null);
     try { await rpc('call_done', { p_cafe: w.id, p_id: c.id }); load(); } catch (e) { toast((e as Error).message, true); load(); }
   }
+  /** «استلمت»: يتوقف التذكير عند الجميع، ويبقى النداء ظاهراً حتى «تمّ» */
+  async function seen(c: Call) {
+    setList((l) => l?.map((x) => (x.id === c.id ? { ...x, seen: true, seen_by: w.member_name } : x)) ?? null);
+    try { await rpc('call_seen', { p_cafe: w.id, p_id: c.id }); } catch (e) { toast((e as Error).message, true); load(); }
+  }
   const open = list?.filter((c) => !c.done_at) ?? [];
   const ago = (t: string) => { const m = Math.floor((now - new Date(t).getTime()) / 60000); return m < 1 ? 'الآن' : `منذ ${m} د`; };
   return (
@@ -87,9 +100,10 @@ function Calls({ w }: { w: Work }) {
       {list === null ? <p className="muted">جارٍ التحميل…</p> : open.length === 0 ? <p className="empty">لا نداءات الآن.</p> : (
         <ul className="calls">
           {open.map((c) => (
-            <li key={c.id} className={`call k-${c.kind}`}>
-              <div><b>{c.table_label}</b><span>{CALL_NAME[c.kind]} · {ago(c.at)}</span></div>
-              <button className="btn btn-brand btn-sm" onClick={() => done(c)}><Check size={16} aria-hidden /> تم</button>
+            <li key={c.id} className={`call k-${c.kind}${c.seen ? ' is-seen' : ''}`}>
+              <div><b>{c.table_label}</b><span>{CALL_NAME[c.kind]} · {ago(c.at)}{c.seen && c.seen_by ? ` · استلمه ${c.seen_by}` : ''}</span></div>
+              {c.seen ? <button className="btn btn-brand btn-sm" onClick={() => done(c)}><Check size={16} aria-hidden /> تمّ</button>
+                : <button className="btn btn-brand btn-sm" onClick={() => seen(c)}><CheckCheck size={16} aria-hidden /> استلمت</button>}
             </li>
           ))}
         </ul>
@@ -121,7 +135,7 @@ function Tools({ w }: { w: Work }) {
 }
 
 // ---------- جدول الأسبوع ----------
-function Week({ w }: { w: Work }) {
+export function Week({ w }: { w: Work }) {
   const s = w.duty?.schedule || {};
   const today = todayDow();
   const any = Object.values(s).some((x) => x?.length);
@@ -157,7 +171,7 @@ function PushNudge({ boss }: { boss: boolean }) {
   );
 }
 
-export default function Home({ w, reload }: { w: Work; reload: () => void }) {
+export default function Home({ w, rules, reload }: { w: Work; rules: Rules; reload: () => void }) {
   return (
     <div className="stack">
       {w.duty && <Shift w={w} reload={reload} />}
@@ -166,6 +180,7 @@ export default function Home({ w, reload }: { w: Work; reload: () => void }) {
       <Tools w={w} />
       <PushNudge boss={w.boss} />
       {w.duty && <Week w={w} />}
+      {rules.pay && <PayCard p={rules.pay} />}
     </div>
   );
 }

@@ -49,6 +49,8 @@ export type Schedule = Record<string, Array<[string, string]>>;
 export interface Duty {
   on: boolean; enforce: boolean; suspended: boolean; override_until: string | null;
   schedule: Schedule; clocked_in: string | null; shift: { s: string; e: string } | null;
+  /** سبب إغلاق الأدوات: خارج شبكة المحل، أو خارج الدوام. close = يُغلق التطبيق نفسه عند نهاية الدوام (+ grace دقيقة) */
+  door?: 'network' | 'off' | null; close?: boolean; grace?: number;
 }
 export interface External { project: string; app_url: string; bridge_url: string }
 export interface Work {
@@ -82,15 +84,26 @@ export const monthKey = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { t
 export const dateKey = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
 
 // ---------- الدخول والتسجيل (الدالة الطرفية team) ----------
-export async function teamAuth(body: Record<string, string>) {
+/** طلب إلى الدالة الطرفية team. auth = بجلسة الموظف الحالية */
+export async function teamPost<T>(body: Record<string, unknown>, auth = false): Promise<T> {
+  const token = auth ? (await sb.auth.getSession()).data.session?.access_token : '';
   let res: Response;
   try {
-    res = await fetch(`${SUPABASE_URL}/functions/v1/team`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY }, body: JSON.stringify(body) });
+    res = await fetch(`${SUPABASE_URL}/functions/v1/team`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
   } catch { throw new Error('تعذّر الاتصال. تأكد من الإنترنت.'); }
   const out = await res.json().catch(() => ({}));
-  if (!res.ok || !out.token_hash) throw new Error(out.error || 'تعذّر الدخول. حاول بعد قليل.');
-  const { error } = await sb.auth.verifyOtp({ token_hash: out.token_hash, type: 'email' });
+  if (!res.ok) throw new Error(out.error || 'تعذّر التنفيذ. حاول بعد قليل.');
+  return out as T;
+}
+/** فتح الجلسة برمز لمرة واحدة */
+export async function openToken(hash: string) {
+  const { error } = await sb.auth.verifyOtp({ token_hash: hash, type: 'email' });
   if (error) throw new Error('تعذّر الدخول. حاول مرة أخرى.');
+}
+export async function teamAuth(body: Record<string, string>) {
+  const out = await teamPost<{ token_hash?: string; error?: string }>(body);
+  if (!out.token_hash) throw new Error(out.error || 'تعذّر الدخول. حاول بعد قليل.');
+  await openToken(out.token_hash);
 }
 const IDENT = 'pc-team-ident';
 export const savedIdent = () => { try { return localStorage.getItem(IDENT) || ''; } catch { return ''; } };

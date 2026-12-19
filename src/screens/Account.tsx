@@ -1,7 +1,8 @@
 // حسابي: بياناتي، أماكن عملي، الإشعارات، الرمز السري، المظهر، والخروج.
 import { useEffect, useState, type FormEvent } from 'react';
-import { Bell, BellOff, Building2, Download, KeyRound, LogOut, Moon, Smartphone, Sun, SunMoon } from 'lucide-react';
+import { Bell, BellOff, Building2, Download, Fingerprint, KeyRound, LogOut, Moon, Smartphone, Sun, SunMoon } from 'lucide-react';
 import { APK_URL, isAndroid, isInstalled, isIOS, isNative, pushDisable, pushEnable, pushOn, pushSupported, pushTest, ROLE, rpc, signOut, type Work } from '../lib/api';
+import { bioEnable, bioError, bioForget, bioMine, bioReady, setSound, soundOn, type Rules } from '../lib/door';
 import { PlaceMark, Sheet, toast } from '../ui';
 
 type Theme = 'auto' | 'light' | 'dark';
@@ -37,13 +38,17 @@ function PinSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-export default function Account({ work, current, onPick, onOut }: { work: Work[]; current: Work; onPick: (id: string) => void; onOut: () => void }) {
+export default function Account({ work, current, uid, rules, onPick, onOut }: { work: Work[]; current: Work; uid: string; rules: Rules; onPick: (id: string) => void; onOut: () => void }) {
   const [me, setMe] = useState<{ name: string; phone: string | null; email: string | null } | null>(null);
   const [push, setPush] = useState<boolean | null>(null);
   const [theme, setT] = useState<Theme>(getTheme);
   const [pinOpen, setPinOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const boss = work.some((w) => w.boss);
+  const [bioOk, setBioOk] = useState(false);
+  const [bio, setBio] = useState(() => bioMine(uid));
+  const [sound, setSnd] = useState(soundOn);
+  useEffect(() => { bioReady().then(setBioOk); }, []);
   useEffect(() => {
     rpc<typeof me>('team_me').then(setMe).catch(() => undefined);
     if (pushSupported()) pushOn().then(setPush).catch(() => setPush(false)); else setPush(false);
@@ -55,6 +60,13 @@ export default function Account({ work, current, onPick, onOut }: { work: Work[]
     setBusy(true);
     try { if (push) { await pushDisable(); setPush(false); toast('أُوقفت الإشعارات على هذا الجهاز.'); } else { await pushEnable(boss); setPush(true); toast('تم تفعيل الإشعارات.'); } }
     catch (e) { toast((e as Error).message, true); }
+    setBusy(false);
+  }
+
+  async function toggleBio() {
+    if (bio) { bioForget(uid); setBio(false); toast('أُوقفت البصمة على هذا الجهاز.'); return; }
+    setBusy(true);
+    try { await bioEnable(uid); setBio(true); toast('فُعّلت البصمة على هذا الجهاز.'); } catch (e) { toast(bioError(e), true); }
     setBusy(false);
   }
 
@@ -87,10 +99,12 @@ export default function Account({ work, current, onPick, onOut }: { work: Work[]
           : <>
             <p className="muted small">{push ? 'مفعّلة على هذا الجهاز: تصلك النداءات وتذكير الدوام والتنبيهات حتى والتطبيق مغلق.' : 'متوقفة على هذا الجهاز.'}</p>
             <div className="row">
-              <button className={`btn ${push ? 'btn-ghost' : 'btn-brand'} btn-sm`} onClick={togglePush} disabled={busy || push === null}>{push ? 'إيقاف' : 'تفعيل'}</button>
+              {push && rules.push_must ? <span className="chip ok">إلزامية من الإدارة</span> : <button className={`btn ${push ? 'btn-ghost' : 'btn-brand'} btn-sm`} onClick={togglePush} disabled={busy || push === null}>{push ? 'إيقاف' : 'تفعيل'}</button>}
               {push && <button className="btn btn-ghost btn-sm" onClick={() => pushTest().then(() => toast('أُرسل إشعار تجريبي.'), (e) => toast((e as Error).message, true))}>إشعار تجريبي</button>}
             </div>
           </>}
+        <div className="set-row"><span>صوت النداءات</span>
+          {rules.sound_must ? <span className="chip ok">إلزامي من الإدارة</span> : <button className={`btn btn-sm ${sound ? 'btn-ghost' : 'btn-brand'}`} onClick={() => { setSound(!sound); setSnd(!sound); }}>{sound ? 'إيقاف' : 'تشغيل'}</button>}</div>
         {offerApk && (
           <div className="apk-offer">
             <Smartphone size={20} aria-hidden />
@@ -99,6 +113,14 @@ export default function Account({ work, current, onPick, onOut }: { work: Work[]
           </div>
         )}
       </section>
+
+      {rules.bio && (bioOk || bio) && (
+        <section className="card">
+          <div className="set-row"><span className="card-title"><Fingerprint size={18} aria-hidden /> الدخول بالبصمة</span>
+            <button className={`btn btn-sm ${bio ? 'btn-ghost' : 'btn-brand'}`} onClick={toggleBio} disabled={busy}>{bio ? 'إيقاف' : 'تفعيل'}</button></div>
+          <p className="muted small">بصمتك لا تغادر جوالك. تفتح التطبيق وتدخل إلى حسابك بلمسة واحدة على هذا الجهاز.</p>
+        </section>
+      )}
 
       <section className="card">
         <h2 className="card-title"><SunMoon size={18} aria-hidden /> المظهر</h2>

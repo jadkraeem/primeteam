@@ -130,6 +130,13 @@ function PersonSheet({ w, p, onClose, onDone }: { w: Work; p: Person; onClose: (
   const [sched, setSched] = useState<Schedule>(p.schedule || {});
   const [enforce, setEnforce] = useState(p.enforce);
   const [busy, setBusy] = useState(false);
+  // بيانات الحساب والرمز: للمالك وحده (الخادم يرفض غيره)
+  const [acc, setAcc] = useState<{ phone: string | null; email: string | null; pin: string | null; elsewhere: boolean } | null>(null);
+  useEffect(() => {
+    if (w.role !== 'owner') return;
+    rpc<{ people: Array<{ user_id: string; phone: string | null; email: string | null; pin: string | null; elsewhere: boolean }> }>('team_door_info', { p_cafe: w.id })
+      .then((d) => setAcc(d.people.find((x) => x.user_id === p.user_id) || null)).catch(() => undefined);
+  }, [w.id, w.role, p.user_id]);
   const act = async (fn: () => Promise<unknown>, ok: string, close = false) => {
     setBusy(true);
     try { await fn(); toast(ok); onDone(); if (close) onClose(); } catch (e) { toast((e as Error).message, true); }
@@ -145,6 +152,12 @@ function PersonSheet({ w, p, onClose, onDone }: { w: Work; p: Person; onClose: (
   return (
     <Sheet title={p.name} onClose={onClose}>
       <p className="muted small">{ROLE[p.role] || p.role}{p.job ? ` · ${p.job}` : ''}{p.phone ? ` · ${p.phone}` : p.email ? ` · ${p.email}` : ''}</p>
+      {acc && (acc.phone || acc.email) && (
+        <ul className="pay acc">
+          <li><span>{acc.phone ? 'رقم الجوال' : 'البريد'}</span><b className="num"><bdi dir="ltr">{acc.phone ? `+${acc.phone}` : acc.email}</bdi></b></li>
+          <li><span>الرمز السري</span><b className="num"><bdi dir="ltr">{acc.pin || (acc.elsewhere ? 'مخفي: يعمل في مكان آخر' : 'يظهر بعد دخوله القادم')}</bdi></b></li>
+        </ul>
+      )}
       <div className="row">
         <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => act(() => rpc('team_override', { p_cafe: w.id, p_user: p.user_id, p_hours: 2 }), 'سُمح له بالعمل ساعتين خارج الدوام.')}><Timer size={16} aria-hidden /> سماح ساعتين</button>
         <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => act(async () => { const r = await rpc<{ devices?: number }>('team_push_test', { p_cafe: w.id, p_user: p.user_id }); if (!r?.devices) throw new Error('لا جهاز مفعّل لديه. اطلب منه تفعيل الإشعارات من التطبيق.'); }, 'أُرسل تنبيه تجريبي.')}><BellRing size={16} aria-hidden /> تنبيه تجريبي</button>

@@ -233,3 +233,68 @@ button:disabled { cursor: default; }
 .apk-offer > svg { flex: none; color: var(--brand); }
 .apk-offer p { flex: 1; margin: 0; }
 .apk-offer .btn { flex: none; }
+
+/* ---------- باب العمل: القفل والبصمة والراتب ---------- */
+.gate { display: grid; gap: .7rem; justify-items: stretch; text-align: center; }
+.gate > .place-mark { justify-self: center; }
+.gate p { margin: 0; }
+.gate > .btn-sm { justify-self: center; }
+.bio-btn { margin-top: .6rem; }
+.gate .bio-btn { margin-top: 0; }
+.closed { display: grid; justify-items: center; gap: .6rem; text-align: center; padding: 24px 18px; }
+.closed h1, .closed p { margin: 0; }
+.closed-ico { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: var(--warn-soft); color: var(--warn); }
+.pay { list-style: none; padding: 0; margin: .4rem 0 0; }
+.pay li { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding: 8px 2px; font-size: .94rem; }
+.pay li + li { border-top: 1px dashed var(--line); }
+.pay span { color: var(--muted); }
+.pay b { text-align: end; }
+.pay .is-total b { color: var(--ok); font-size: 1.1rem; }
+.pay .is-late b { color: var(--bad); }
+.pay.acc { margin-bottom: .8rem; padding: 2px 12px; border-radius: var(--r-sm); background: var(--card-2); border: 1px solid var(--line); }
+.more summary { cursor: pointer; color: var(--brand); font-size: .9rem; padding: 8px 0 2px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-top: .6rem; }
+.set-row .card-title { margin: 0; font-weight: 600; font-family: var(--font-h); }
+.call.is-seen { opacity: .8; border-inline-start-style: dashed; }
+
+/* ---------- الجوال: عناصر أصغر لتتسع الشاشة (الأزرار تبقى سهلة اللمس) ---------- */
+@media (max-width: 599px) {
+  body { font-size: 14.5px; }
+  h1 { font-size: 1.25rem; } h2 { font-size: .98rem; }
+  .small { font-size: .8rem; }
+  .main { padding: 10px; }
+  .stack { gap: 10px; }
+  .card { padding: 12px; border-radius: 16px; }
+  .shift { padding: 14px; border-radius: 18px; }
+  .shift .btn { margin-top: .35rem; }
+  .btn-on-brand, .btn-ghost-on { min-height: 46px; font-size: 1rem; }
+  .btn { min-height: 42px; padding: .4rem .95rem; font-size: .92rem; }
+  .btn-sm { min-height: 36px; padding: .25rem .75rem; font-size: .84rem; }
+  .timer { font-size: clamp(2rem, 11vw, 2.6rem); }
+  .shift-next { font-size: clamp(1.15rem, 5.4vw, 1.5rem); }
+  .top { padding: calc(6px + env(safe-area-inset-top)) 10px 6px; }
+  .top .place-mark { width: 36px !important; height: 36px !important; font-size: 15px !important; border-radius: 11px; }
+  .place-btn { gap: .55rem; }
+  .place-txt b { font-size: .96rem; } .place-txt small { font-size: .76rem; }
+  .app { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .tabs { padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); }
+  .tabs button { min-height: 46px; padding: 4px; font-size: .7rem; border-radius: 13px; }
+  .tabs svg { width: 19px; height: 19px; }
+  .toasts { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .input { min-height: 42px; padding: .45rem .75rem; font-size: 16px; }   /* 16px: لا يكبّر الآيفون الصفحة عند الكتابة */
+  .field { margin-bottom: .7rem; gap: .25rem; } .field > span { font-size: .82rem; }
+  .seg { margin: .7rem 0; } .seg button { min-height: 36px; font-size: .84rem; }
+  .auth { padding: 14px 10px; gap: .8rem; } .auth-card { padding: 18px 14px; }
+  .app-mark img { width: 40px; height: 40px; }
+  .week li, .pay li { padding: 6px 4px; font-size: .88rem; }
+  .att li { padding: 8px 2px; }
+  .call { padding: 8px 10px; } .call b { font-size: .95rem; } .call span { font-size: .78rem; }
+  .stats { gap: 6px; } .stats > div { padding: 8px 4px; } .stats span { font-size: 1.05rem; } .stats small { font-size: .7rem; }
+  .person, .place { padding: 7px 6px; gap: .55rem; } .avatar { width: 34px; height: 34px; } .avatar.lg { width: 44px; height: 44px; font-size: 1.15rem; }
+  .role, .check { min-height: 36px; padding: .2rem .75rem; font-size: .84rem; }
+  .check input, .check-inline input { width: 16px; height: 16px; }
+  .times .input { width: 104px; min-height: 38px; }
+  .sched .check-inline { min-width: 84px; }
+  .sheet-head { padding: 10px 12px 8px; } .sheet-body { padding: 12px; }
+  .chip { font-size: .73rem; padding: .1rem .5rem; }
+}
