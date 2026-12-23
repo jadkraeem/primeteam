@@ -1,7 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="app_name">برايم تيم</string>
-    <string name="title_activity_main">برايم تيم</string>
-    <string name="package_name">com.primeview.primeteam</string>
-    <string name="custom_url_scheme">com.primeview.primeteam</string>
-</resources>
